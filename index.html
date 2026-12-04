@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>EPF & ETF Wealth Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 1rem); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Top App Bar -->
+  <header class="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+    <div>
+      <h1 class="text-lg font-bold bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">EPF & ETF Pro</h1>
+      <p class="text-xs text-slate-400" id="activeSheetLabel">Primary Portfolio (Sheet 1)</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <select id="sheetSelector" class="bg-slate-800 text-xs text-slate-200 rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none">
+        <option value="sheet1">Main (Sheet 1)</option>
+        <option value="sheet2">Secondary (Sheet 2)</option>
+      </select>
+      <button id="installBtn" class="hidden bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs px-3 py-1.5 rounded-lg shadow">
+        Install
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-4 pb-24 max-w-lg mx-auto w-full space-y-5">
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="space-y-4">
+      <div class="bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 rounded-2xl p-5 shadow-xl border border-emerald-500/30">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-emerald-200 font-medium">Total Fund Value (With Interest)</p>
+            <h2 class="text-3xl font-extrabold text-white mt-1" id="kpiGrandTotal">LKR 0.00</h2>
+          </div>
+          <span class="bg-emerald-950/60 text-emerald-300 text-[11px] px-2.5 py-1 rounded-full border border-emerald-400/20" id="kpiRecordCount">0 Months</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mt-4 pt-3 border-t border-white/10 text-xs">
+          <div>
+            <p class="text-emerald-200/80">Before Interest</p>
+            <p class="font-semibold text-white text-sm mt-0.5" id="kpiBeforeInt">LKR 0.00</p>
+          </div>
+          <div>
+            <p class="text-emerald-200/80">Accrued Interest</p>
+            <p class="font-semibold text-amber-300 text-sm mt-0.5" id="kpiTotalInt">+ LKR 0.00</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-cyan-400">EPF BALANCE</span>
+            <span class="text-[10px] bg-cyan-950 text-cyan-300 px-2 py-0.5 rounded" id="epfRateBadge">10.75%</span>
+          </div>
+          <p class="text-lg font-bold text-white mt-2" id="kpiEpfTotal">0.00</p>
+          <p class="text-[11px] text-slate-400 mt-1">Int: <span class="text-cyan-300" id="kpiEpfInt">0.00</span></p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-amber-400">ETF BALANCE</span>
+            <span class="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded" id="etfRateBadge">9.50%</span>
+          </div>
+          <p class="text-lg font-bold text-white mt-2" id="kpiEtfTotal">0.00</p>
+          <p class="text-[11px] text-slate-400 mt-1">Int: <span class="text-amber-300" id="kpiEtfInt">0.00</span></p>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex justify-between items-center">
+        <div>
+          <p class="text-xs text-slate-400">Recorded Cumulative Salary</p>
+          <p class="text-base font-bold text-slate-100 mt-0.5" id="kpiTotalSalary">LKR 0.00</p>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-slate-400">Avg Monthly EPF+ETF</p>
+          <p class="text-sm font-semibold text-emerald-400 mt-0.5" id="kpiAvgContrib">LKR 0.00</p>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Monthly Contribution Trend</h3>
+        <div class="h-52">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LEDGER / DATA LIST -->
+    <section id="tab-records" class="hidden space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <input type="text" id="searchInput" placeholder="Search YYYY-MM (e.g. 2025-06)..."
+          class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+        <button onclick="openEntryModal()" class="bg-emerald-500 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-sm shrink-0">
+          + Add
+        </button>
+      </div>
+      <div id="recordsList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- TAB 3: SETTINGS, INTEREST & EXCEL SYNC -->
+    <section id="tab-settings" class="hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-bold text-white">Opening Balances & Interest Rates</h3>
+        <p class="text-xs text-slate-400">Matches your Excel formula logic (Opening Balance + Recorded Contributions + Interest %).</p>
+        
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <label class="text-slate-400 block mb-1">EPF Opening Balance</label>
+            <input type="number" step="0.01" id="cfgEpfOpening" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">ETF Opening Balance</label>
+            <input type="number" step="0.01" id="cfgEtfOpening" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">EPF Interest Rate (%)</label>
+            <input type="number" step="0.01" id="cfgEpfRate" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">ETF Interest Rate (%)</label>
+            <input type="number" step="0.01" id="cfgEtfRate" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white" />
+          </div>
+        </div>
+        <button onclick="saveSettings()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 rounded-xl text-sm">
+          Update Calculations
+        </button>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-bold text-white">Excel (.xlsx) Backup & Restore</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="exportToExcel()" class="bg-cyan-600 hover:bg-cyan-500 text-white font-semibold py-2.5 px-3 rounded-xl text-xs">
+            Export Excel (.xlsx)
+          </button>
+          <label class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold py-2.5 px-3 rounded-xl text-xs text-center cursor-pointer">
+            Import EPF.xlsx
+            <input type="file" id="excelUpload" accept=".xlsx,.xls" class="hidden" onchange="importFromExcel(event)" />
+          </label>
+        </div>
+        <button onclick="resetToDefaultData()" class="w-full text-xs text-rose-400 hover:text-rose-300 pt-2">
+          Reset to Original EPF.xlsx Dataset
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Add / Edit Modal -->
+  <div id="entryModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border-t sm:border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-bold text-white" id="modalTitle">Add Monthly Record</h3>
+        <button onclick="closeEntryModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <form id="entryForm" class="space-y-3">
+        <input type="hidden" id="editId" />
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Month (YYYY-MM-DD)</label>
+          <input type="date" id="inpMonth" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-sm text-white" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Gross / Basic Salary (LKR)</label>
+          <input type="number" step="0.01" id="inpSalary" required placeholder="e.g. 65000.00"
+            class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-sm text-white" />
+        </div>
+        <div class="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/60">
+          <span class="text-xs text-slate-300">Auto-calc Standard EPF (20%) & ETF (3%)</span>
+          <button type="button" onclick="autoCalcContributions()" class="text-xs bg-cyan-600 text-white px-2.5 py-1 rounded-lg font-medium">
+            Auto Fill
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">EPF (20% Total)</label>
+            <input type="number" step="0.01" id="inpEpf" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-sm text-white" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">ETF (3% Employer)</label>
+            <input type="number" step="0.01" id="inpEtf" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-sm text-white" />
+          </div>
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button type="submit" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-3 rounded-xl text-sm">
+            Save Entry
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 pb-safe">
+    <div class="max-w-lg mx-auto grid grid-cols-3 h-16">
+      <button onclick="switchTab('dashboard')" id="nav-dashboard" class="flex flex-col items-center justify-center text-emerald-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span class="text-[11px] mt-1 font-medium">Overview</span>
+      </button>
+      <button onclick="switchTab('records')" id="nav-records" class="flex flex-col items-center justify-center text-slate-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <span class="text-[11px] mt-1 font-medium">Records</span>
+      </button>
+      <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center text-slate-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span class="text-[11px] mt-1 font-medium">Rates & Excel</span>
+      </button>
+    </div>
+  </nav>
+
+  <script src="app.js"></script>
+</body>
+</html>
